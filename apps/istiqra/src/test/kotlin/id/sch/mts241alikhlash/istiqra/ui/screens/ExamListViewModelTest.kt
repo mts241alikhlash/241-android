@@ -187,3 +187,40 @@ class ExamStatusLabelTest {
         org.junit.Assert.assertEquals("Belum dibuka", examStatusLabel("UPCOMING", "bukan tanggal", zone))
     }
 }
+
+class OfflineExamMarkerTest {
+    private val offline = myExam(deliveryMode = MyExamDto.DeliveryMode.OFFLINE, offlineKind = MyExamDto.OfflineKind.WRITTEN)
+
+    @Test
+    fun offline_items_are_marked() {
+        assertTrue(offline.isOffline())
+        assertFalse(myExam().isOffline())
+        assertEquals("Offline", offline.offlineLabel())
+        assertEquals(null, myExam().offlineLabel())
+    }
+
+    @Test
+    fun the_kind_label_names_written_and_practical() {
+        assertEquals("Written", offline.offlineKindLabel())
+        assertEquals("Practical", offline.copy(offlineKind = MyExamDto.OfflineKind.PRACTICAL).offlineKindLabel())
+        assertEquals(null, offline.copy(offlineKind = null).offlineKindLabel())
+        assertEquals(null, myExam(offlineKind = MyExamDto.OfflineKind.WRITTEN).offlineKindLabel())
+    }
+
+    @Test
+    fun an_offline_item_is_never_selectable_even_when_its_lifecycle_says_open() {
+        assertEquals(MyExamDto.Lifecycle.OPEN, offline.lifecycle)
+        assertFalse(offline.isSelectable())
+    }
+
+    @Test
+    fun an_item_without_a_package_is_not_selectable() {
+        assertFalse(myExam(hasPackage = false).isSelectable())
+    }
+
+    @Test
+    fun an_online_open_item_is_selectable_with_a_package_or_from_an_old_server() {
+        assertTrue(myExam(hasPackage = true).isSelectable())
+        assertTrue(myExam(hasPackage = null).isSelectable())
+    }
+}

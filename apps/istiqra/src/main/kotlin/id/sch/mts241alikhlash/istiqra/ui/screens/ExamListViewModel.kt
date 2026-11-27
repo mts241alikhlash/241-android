@@ -45,7 +45,22 @@ fun MyExamDto.displayTitle(): String {
 
 fun MyExamDto.isFinished(): Boolean = status == MyExamDto.Status.FINISHED || lifecycle == MyExamDto.Lifecycle.FINISHED
 
-fun MyExamDto.isSelectable(): Boolean = !isFinished() && lifecycle == MyExamDto.Lifecycle.OPEN
+fun MyExamDto.isOffline(): Boolean = deliveryMode == MyExamDto.DeliveryMode.OFFLINE
+
+fun MyExamDto.isSelectable(): Boolean = !isFinished() && lifecycle == MyExamDto.Lifecycle.OPEN && !isOffline() && hasPackage != false
+
+fun MyExamDto.offlineLabel(): String? = if (isOffline()) "Offline" else null
+
+fun MyExamDto.offlineKindLabel(): String? =
+    if (!isOffline()) {
+        null
+    } else {
+        when (offlineKind) {
+            MyExamDto.OfflineKind.WRITTEN -> "Written"
+            MyExamDto.OfflineKind.PRACTICAL -> "Practical"
+            null -> null
+        }
+    }
 
 fun MyExamDto.isExpandable(): Boolean = !isFinished()
 

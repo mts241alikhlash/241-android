@@ -180,6 +180,8 @@ class OpenApiClientConventionPlugin : Plugin<Project> {
                                             .replace("val tokenSlotSeconds: kotlin.Int", "val tokenSlotSeconds: kotlin.Int = 600")
                                             .replace("val lateToleranceMinutes: kotlin.Int", "val lateToleranceMinutes: kotlin.Int = 15")
                                             .replace("val minSubmitMinutes: kotlin.Int", "val minSubmitMinutes: kotlin.Int = 0")
+                                            .replace("val autoOpenLeadMinutes: kotlin.Int", "val autoOpenLeadMinutes: kotlin.Int = 0")
+                                            .replace("val autoCloseGraceMinutes: kotlin.Int", "val autoCloseGraceMinutes: kotlin.Int = 0")
                                             .replace("val shuffleQuestions: kotlin.Boolean", "val shuffleQuestions: kotlin.Boolean = true")
                                             .replace("val shuffleChoices: kotlin.Boolean", "val shuffleChoices: kotlin.Boolean = true")
                                             .replace("val allowWeb: kotlin.Boolean", "val allowWeb: kotlin.Boolean = true")
