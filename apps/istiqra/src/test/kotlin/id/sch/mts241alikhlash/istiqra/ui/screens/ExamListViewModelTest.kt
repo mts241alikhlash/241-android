@@ -223,4 +223,20 @@ class OfflineExamMarkerTest {
         assertTrue(myExam(hasPackage = true).isSelectable())
         assertTrue(myExam(hasPackage = null).isSelectable())
     }
+
+    @Test
+    fun the_nearest_upcoming_item_is_never_an_offline_one() {
+        val offlineSoon = myExam(id = "off", status = MyExamDto.Status.UPCOMING, startsAt = "2026-11-01T01:00:00.000Z", deliveryMode = MyExamDto.DeliveryMode.OFFLINE)
+        val onlineLater = myExam(id = "on", status = MyExamDto.Status.UPCOMING, startsAt = "2026-11-05T01:00:00.000Z")
+        assertEquals("on", nearestExamId(groupExams(listOf(offlineSoon, onlineLater))))
+        assertEquals(null, nearestExamId(groupExams(listOf(offlineSoon))))
+    }
+
+    @Test
+    fun the_package_row_is_skipped_for_offline_and_package_less_items() {
+        val named = myExam(type = MyExamDto.Type.MIDTERM, subjectName = "Fikih", title = "Paket A")
+        assertTrue(named.showsPackageRow())
+        assertFalse(named.copy(hasPackage = false).showsPackageRow())
+        assertFalse(named.copy(deliveryMode = MyExamDto.DeliveryMode.OFFLINE).showsPackageRow())
+    }
 }

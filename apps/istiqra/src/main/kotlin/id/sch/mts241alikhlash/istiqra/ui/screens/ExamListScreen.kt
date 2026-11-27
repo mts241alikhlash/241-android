@@ -51,9 +51,15 @@ internal data class ExamGroup(
     val exams: List<MyExamDto>,
 )
 
+internal fun MyExamDto.showsPackageRow(): Boolean = displayTitle() != title && !isOffline() && hasPackage != false
+
 internal fun nearestExamId(groups: List<ExamGroup>): String? {
     val group = groups.firstOrNull { it.title == "Bisa Dikerjakan" } ?: groups.firstOrNull { it.title == "Akan Datang" }
-    return group?.exams?.minByOrNull { it.startsAt }?.id
+    return group
+        ?.exams
+        ?.filter { !it.isOffline() }
+        ?.minByOrNull { it.startsAt }
+        ?.id
 }
 
 internal fun groupExams(exams: List<MyExamDto>): List<ExamGroup> =
@@ -227,19 +233,20 @@ private fun ExamRow(
                     .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = exam.displayTitle(),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = DMSansFontFamily,
-                color = if (selectable) WebTokens.Foreground else WebTokens.MutedForeground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            exam.offlineLabel()?.let { OfflineChip(it) }
-            exam.offlineKindLabel()?.let { OfflineChip(it) }
-            Spacer(Modifier.weight(1f))
+            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = exam.displayTitle(),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = DMSansFontFamily,
+                    color = if (selectable) WebTokens.Foreground else WebTokens.MutedForeground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                exam.offlineLabel()?.let { OfflineChip(it) }
+                exam.offlineKindLabel()?.let { OfflineChip(it) }
+            }
             Spacer(Modifier.width(10.dp))
             if (!expandable) {
                 examWindow(exam.startsAt, exam.endsAt)?.let {
@@ -273,7 +280,7 @@ private fun ExamRow(
         if (expanded && expandable) {
             Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
                 StatusRow(exam)
-                if (exam.displayTitle() != exam.title) DetailRow("Paket", exam.title)
+                if (exam.showsPackageRow()) DetailRow("Paket", exam.title)
                 examWindow(exam.startsAt, exam.endsAt)?.let {
                     DetailRow("Tanggal", it.date)
                     DetailRow("Mulai", it.start)
