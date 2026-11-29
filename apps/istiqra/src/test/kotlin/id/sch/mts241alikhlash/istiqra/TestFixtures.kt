@@ -86,6 +86,9 @@ fun myExam(
     seatNumber: Int? = null,
     participantNumber: String? = null,
     makeup: Boolean = false,
+    deliveryMode: MyExamDto.DeliveryMode = MyExamDto.DeliveryMode.ONLINE,
+    hasPackage: Boolean? = true,
+    offlineKind: MyExamDto.OfflineKind? = null,
 ) = MyExamDto(
     id = id,
     title = title,
@@ -108,6 +111,9 @@ fun myExam(
     seatNumber = seatNumber,
     participantNumber = participantNumber,
     makeup = makeup,
+    deliveryMode = deliveryMode,
+    hasPackage = hasPackage,
+    offlineKind = offlineKind,
 )
 
 fun skipped(

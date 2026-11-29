@@ -187,3 +187,56 @@ class ExamStatusLabelTest {
         org.junit.Assert.assertEquals("Belum dibuka", examStatusLabel("UPCOMING", "bukan tanggal", zone))
     }
 }
+
+class OfflineExamMarkerTest {
+    private val offline = myExam(deliveryMode = MyExamDto.DeliveryMode.OFFLINE, offlineKind = MyExamDto.OfflineKind.WRITTEN)
+
+    @Test
+    fun offline_items_are_marked() {
+        assertTrue(offline.isOffline())
+        assertFalse(myExam().isOffline())
+        assertEquals("Offline", offline.offlineLabel())
+        assertEquals(null, myExam().offlineLabel())
+    }
+
+    @Test
+    fun the_kind_label_names_written_and_practical() {
+        assertEquals("Written", offline.offlineKindLabel())
+        assertEquals("Practical", offline.copy(offlineKind = MyExamDto.OfflineKind.PRACTICAL).offlineKindLabel())
+        assertEquals(null, offline.copy(offlineKind = null).offlineKindLabel())
+        assertEquals(null, myExam(offlineKind = MyExamDto.OfflineKind.WRITTEN).offlineKindLabel())
+    }
+
+    @Test
+    fun an_offline_item_is_never_selectable_even_when_its_lifecycle_says_open() {
+        assertEquals(MyExamDto.Lifecycle.OPEN, offline.lifecycle)
+        assertFalse(offline.isSelectable())
+    }
+
+    @Test
+    fun an_item_without_a_package_is_not_selectable() {
+        assertFalse(myExam(hasPackage = false).isSelectable())
+    }
+
+    @Test
+    fun an_online_open_item_is_selectable_with_a_package_or_from_an_old_server() {
+        assertTrue(myExam(hasPackage = true).isSelectable())
+        assertTrue(myExam(hasPackage = null).isSelectable())
+    }
+
+    @Test
+    fun the_nearest_upcoming_item_is_never_an_offline_one() {
+        val offlineSoon = myExam(id = "off", status = MyExamDto.Status.UPCOMING, startsAt = "2026-11-01T01:00:00.000Z", deliveryMode = MyExamDto.DeliveryMode.OFFLINE)
+        val onlineLater = myExam(id = "on", status = MyExamDto.Status.UPCOMING, startsAt = "2026-11-05T01:00:00.000Z")
+        assertEquals("on", nearestExamId(groupExams(listOf(offlineSoon, onlineLater))))
+        assertEquals(null, nearestExamId(groupExams(listOf(offlineSoon))))
+    }
+
+    @Test
+    fun the_package_row_is_skipped_for_offline_and_package_less_items() {
+        val named = myExam(type = MyExamDto.Type.MIDTERM, subjectName = "Fikih", title = "Paket A")
+        assertTrue(named.showsPackageRow())
+        assertFalse(named.copy(hasPackage = false).showsPackageRow())
+        assertFalse(named.copy(deliveryMode = MyExamDto.DeliveryMode.OFFLINE).showsPackageRow())
+    }
+}
