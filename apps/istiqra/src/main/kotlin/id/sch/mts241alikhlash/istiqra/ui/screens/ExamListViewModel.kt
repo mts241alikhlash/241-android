@@ -7,10 +7,13 @@ import id.sch.mts241alikhlash.istiqra.data.remote.ApiException
 import id.sch.mts241alikhlash.istiqra.data.remote.GENERIC_ERROR_MESSAGE
 import id.sch.mts241alikhlash.istiqra.data.repository.ExamCatalogRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 
 sealed interface ExamListUiState {
     data object Loading : ExamListUiState
@@ -69,53 +72,85 @@ fun examMenuExams(
     examWork: Boolean,
 ): List<MyExamDto> = exams.filter { it.category == if (examWork) MyExamDto.Category.EXAM else MyExamDto.Category.NON_EXAM }
 
+private const val RETRY_BASE_MS = 10_000L
+private const val RETRY_MAX_MS = 60_000L
+private const val RETRY_JITTER = 0.2
+private const val RETRY_MAX_DOUBLINGS = 3
+
+internal fun listRetryDelayMs(
+    failures: Int,
+    jitter: Double,
+): Long {
+    val base = minOf(RETRY_BASE_MS shl minOf(failures - 1, RETRY_MAX_DOUBLINGS), RETRY_MAX_MS)
+    return base + (base * RETRY_JITTER * jitter).toLong()
+}
+
 class ExamListViewModel(
     private val catalog: ExamCatalogRepository,
+    private val jitter: () -> Double = { Random.nextDouble() },
 ) : ViewModel() {
     private val _state = MutableStateFlow<ExamListUiState>(ExamListUiState.Loading)
     val state: StateFlow<ExamListUiState> = _state.asStateFlow()
+
+    private var loadJob: Job? = null
+    private var retryJob: Job? = null
+    private var failures = 0
 
     init {
         refresh()
     }
 
     fun refresh() {
+        retryJob?.cancel()
         _state.value = ExamListUiState.Loading
-        load()
+        if (loadJob?.isActive != true) startLoad()
     }
 
     fun reload() {
-        if (_state.value is ExamListUiState.Loading) return
-        load()
+        if (loadJob?.isActive == true || retryJob?.isActive == true) return
+        startLoad()
     }
 
-    private fun load() {
-        viewModelScope.launch {
-            val previous = _state.value as? ExamListUiState.Content
-            _state.value =
-                try {
-                    val exams = catalog.listExams()
-                    if (exams.isEmpty()) ExamListUiState.Empty else ExamListUiState.Content(exams)
-                } catch (cancellation: CancellationException) {
-                    throw cancellation
-                } catch (error: ApiException) {
-                    failed(previous, error.message, error.statusCode == 401)
-                } catch (error: Exception) {
-                    failed(previous, GENERIC_ERROR_MESSAGE, false)
-                }
-        }
+    private fun startLoad() {
+        loadJob =
+            viewModelScope.launch {
+                val previous = _state.value as? ExamListUiState.Content
+                _state.value =
+                    try {
+                        val exams = catalog.listExams()
+                        failures = 0
+                        if (exams.isEmpty()) ExamListUiState.Empty else ExamListUiState.Content(exams)
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (error: ApiException) {
+                        failed(previous, error.message, error.statusCode == 401)
+                    } catch (error: Exception) {
+                        failed(previous, GENERIC_ERROR_MESSAGE, false)
+                    }
+            }
     }
 
     private fun failed(
         previous: ExamListUiState.Content?,
         message: String,
         unauthorized: Boolean,
-    ): ExamListUiState =
-        if (previous != null && !unauthorized) {
+    ): ExamListUiState {
+        failures++
+        if (!unauthorized) scheduleRetry()
+        return if (previous != null && !unauthorized) {
             previous.copy(staleMessage = message)
         } else {
             ExamListUiState.Error(message, unauthorized)
         }
+    }
+
+    private fun scheduleRetry() {
+        retryJob =
+            viewModelScope.launch {
+                delay(listRetryDelayMs(failures, jitter()))
+                startLoad()
+            }
+    }
 }
 
 fun examStatusLabel(
