@@ -1,17 +1,19 @@
 package id.sch.mts241alikhlash.istiqra.ui.screens
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.sch.mts241alikhlash.istiqra.R
 import id.sch.mts241alikhlash.istiqra.ui.components.ActionButton
 import id.sch.mts241alikhlash.istiqra.ui.components.ActionStyle
 import id.sch.mts241alikhlash.istiqra.ui.components.AppDialog
@@ -21,7 +23,7 @@ import id.sch.mts241alikhlash.istiqra.ui.theme.TextPrimary
 import id.sch.mts241alikhlash.istiqra.ui.theme.WebTokens
 
 data class NetworkIndicator(
-    val label: String,
+    @DrawableRes val icon: Int,
     val description: String,
     val warning: Boolean,
 )
@@ -31,11 +33,11 @@ fun networkIndicatorOf(
     serverUnreachable: Boolean,
 ): NetworkIndicator =
     when {
-        status == NetworkStatus.OFFLINE -> NetworkIndicator("Offline", "Tidak ada internet", warning = true)
-        serverUnreachable -> NetworkIndicator("Server", "Server tidak terjangkau", warning = true)
-        status == NetworkStatus.WIFI -> NetworkIndicator("Wi-Fi", "Terhubung Wi-Fi", warning = false)
-        status == NetworkStatus.CELLULAR -> NetworkIndicator("Seluler", "Terhubung data seluler", warning = false)
-        else -> NetworkIndicator("Internet", "Terhubung internet", warning = false)
+        status == NetworkStatus.OFFLINE -> NetworkIndicator(R.drawable.ic_network_offline, "Tidak ada internet", warning = true)
+        serverUnreachable -> NetworkIndicator(R.drawable.ic_network_server_problem, "Server tidak terjangkau", warning = true)
+        status == NetworkStatus.WIFI -> NetworkIndicator(R.drawable.ic_network_wifi, "Terhubung Wi-Fi", warning = false)
+        status == NetworkStatus.CELLULAR -> NetworkIndicator(R.drawable.ic_network_cellular, "Terhubung data seluler", warning = false)
+        else -> NetworkIndicator(R.drawable.ic_network_other, "Terhubung internet", warning = false)
     }
 
 fun networkMessageOf(
@@ -60,18 +62,16 @@ fun NetworkStatusChip(
 ) {
     val indicator = networkIndicatorOf(status, serverUnreachable)
     val color = if (indicator.warning) WebTokens.Destructive else WebTokens.MutedForeground
-    Text(
-        text = indicator.label,
+    Icon(
+        painter = painterResource(indicator.icon),
+        contentDescription = indicator.description,
+        tint = color,
         modifier =
             Modifier
-                .semantics { contentDescription = indicator.description }
-                .clickable(onClick = onClick)
                 .background(color.copy(alpha = 0.08f), RoundedCornerShape(6.dp))
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-        fontFamily = DMSansFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 12.sp,
-        color = color,
+                .clickable(onClick = onClick)
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .size(18.dp),
     )
 }
 
