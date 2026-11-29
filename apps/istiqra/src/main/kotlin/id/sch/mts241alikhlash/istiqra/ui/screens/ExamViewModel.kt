@@ -53,6 +53,7 @@ data class ExamUiState(
     val unsentAnswers: Int = 0,
     val sync: AnswerSyncSummary = AnswerSyncSummary(),
     val serverViolations: Int = 0,
+    val serverUnreachable: Boolean = false,
     val minSubmitMinutes: Int = 0,
     val submitGateSeconds: Long = 0,
 ) {
@@ -75,6 +76,7 @@ class ExamViewModel(
     private val onSubmitConfirmed: suspend (String) -> Unit = {},
     private val onDeadlineExtended: suspend (Long) -> Unit = {},
     private val isOnline: () -> Boolean = { true },
+    private val hasValidatedNetwork: () -> Boolean = { true },
     private val batteryLevel: () -> Int? = { null },
     private val isCharging: () -> Boolean? = { null },
     private val dndGranted: () -> Boolean? = { null },
@@ -258,6 +260,7 @@ class ExamViewModel(
             }
             return
         }
+        _uiState.value = _uiState.value.copy(serverUnreachable = outcome.offline && hasValidatedNetwork())
         syncFailures = 0
         nextSyncAtMs = 0L
         val closed = outcome.closedMessage

@@ -46,6 +46,60 @@ fun rememberIsOnline(): Boolean {
     return online
 }
 
+enum class NetworkStatus { WIFI, CELLULAR, OTHER, OFFLINE }
+
+fun networkStatusOf(
+    hasInternet: Boolean,
+    validated: Boolean,
+    wifi: Boolean,
+    cellular: Boolean,
+): NetworkStatus =
+    when {
+        !hasInternet || !validated -> NetworkStatus.OFFLINE
+        wifi -> NetworkStatus.WIFI
+        cellular -> NetworkStatus.CELLULAR
+        else -> NetworkStatus.OTHER
+    }
+
+private fun NetworkCapabilities?.toNetworkStatus(): NetworkStatus =
+    networkStatusOf(
+        hasInternet = this?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true,
+        validated = this?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true,
+        wifi = this?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true,
+        cellular = this?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true,
+    )
+
+@Composable
+fun rememberNetworkStatus(): NetworkStatus {
+    val context = LocalContext.current
+    val manager = remember { context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager }
+    var status by remember { mutableStateOf(manager.networkStatus()) }
+    DisposableEffect(manager) {
+        val callback =
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    status = manager.networkStatus()
+                }
+
+                override fun onLost(network: Network) {
+                    status = manager.networkStatus()
+                }
+
+                override fun onCapabilitiesChanged(
+                    network: Network,
+                    capabilities: NetworkCapabilities,
+                ) {
+                    status = capabilities.toNetworkStatus()
+                }
+            }
+        manager.registerDefaultNetworkCallback(callback)
+        onDispose { manager.unregisterNetworkCallback(callback) }
+    }
+    return status
+}
+
+fun Context.networkStatusNow(): NetworkStatus = (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).networkStatus()
+
 fun Context.isOnlineNow(): Boolean = (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).hasInternet()
 
 fun Context.batteryLevelNow(): Int? {
@@ -65,3 +119,5 @@ fun Context.isLockTaskActiveNow(): Boolean? = getSystemService(ActivityManager::
 fun Context.isBatteryUnrestrictedNow(): Boolean? = (getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isIgnoringBatteryOptimizations(packageName)
 
 private fun ConnectivityManager.hasInternet(): Boolean = getNetworkCapabilities(activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+
+private fun ConnectivityManager.networkStatus(): NetworkStatus = getNetworkCapabilities(activeNetwork).toNetworkStatus()
