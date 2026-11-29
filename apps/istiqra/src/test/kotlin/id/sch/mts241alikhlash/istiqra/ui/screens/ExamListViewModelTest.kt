@@ -6,6 +6,8 @@ import id.sch.mts241alikhlash.istiqra.api.exam.models.MyExamDto
 import id.sch.mts241alikhlash.istiqra.data.auth.httpError
 import id.sch.mts241alikhlash.istiqra.data.repository.ExamCatalogRepository
 import id.sch.mts241alikhlash.istiqra.myExam
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.TestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -30,12 +32,115 @@ class ExamListViewModelTest {
     )
 
     private class Api(
-        var result: () -> List<MyExamDto>,
+        var result: suspend () -> List<MyExamDto>,
     ) : StubExamApi() {
-        override suspend fun listExams(): List<MyExamDto> = result()
+        var calls = 0
+
+        override suspend fun listExams(): List<MyExamDto> {
+            calls++
+            return result()
+        }
     }
 
-    private fun viewModel(api: Api) = ExamListViewModel(ExamCatalogRepository(api, { "device-1" }))
+    private fun viewModel(
+        api: Api,
+        jitter: Double = 0.0,
+    ) = ExamListViewModel(ExamCatalogRepository(api, { "device-1" }), jitter = { jitter })
+
+    private val scheduler get() = (mainRule.testDispatcher as TestDispatcher).scheduler
+
+    private fun advance(ms: Long) {
+        scheduler.advanceTimeBy(ms)
+        scheduler.runCurrent()
+    }
+
+    @Test
+    fun concurrent_load_calls_hit_the_repository_once() {
+        val gate = CompletableDeferred<Unit>()
+        val api =
+            Api {
+                gate.await()
+                listOf(exam("e1", "OPEN"))
+            }
+        val vm = viewModel(api)
+
+        vm.reload()
+        vm.reload()
+        vm.refresh()
+        vm.reload()
+        gate.complete(Unit)
+
+        assertEquals(1, api.calls)
+        assertEquals(ExamListUiState.Content(listOf(exam("e1", "OPEN"))), vm.state.value)
+    }
+
+    @Test
+    fun failure_schedules_the_next_automatic_load_at_10_then_20_seconds() {
+        val api = Api { throw IOException("offline") }
+        viewModel(api)
+        assertEquals(1, api.calls)
+
+        advance(9_999)
+        assertEquals(1, api.calls)
+        advance(1)
+        assertEquals(2, api.calls)
+
+        advance(19_999)
+        assertEquals(2, api.calls)
+        advance(1)
+        assertEquals(3, api.calls)
+    }
+
+    @Test
+    fun automatic_reload_waits_for_the_scheduled_retry_after_a_failure() {
+        val api = Api { throw IOException("offline") }
+        val vm = viewModel(api)
+
+        vm.reload()
+        vm.reload()
+        assertEquals(1, api.calls)
+
+        advance(10_000)
+        assertEquals(2, api.calls)
+    }
+
+    @Test
+    fun success_resets_the_backoff_to_10_seconds() {
+        val api = Api { throw IOException("offline") }
+        val vm = viewModel(api)
+
+        api.result = { listOf(exam("e1", "OPEN")) }
+        advance(10_000)
+        assertEquals(2, api.calls)
+
+        api.result = { throw IOException("offline") }
+        vm.refresh()
+        assertEquals(3, api.calls)
+
+        advance(9_999)
+        assertEquals(3, api.calls)
+        advance(1)
+        assertEquals(4, api.calls)
+    }
+
+    @Test
+    fun manual_refresh_bypasses_the_wait_after_a_failure() {
+        val api = Api { throw IOException("offline") }
+        val vm = viewModel(api)
+
+        vm.refresh()
+
+        assertEquals(2, api.calls)
+    }
+
+    @Test
+    fun the_retry_delay_is_capped_at_60_seconds_with_jitter_up_to_20_percent() {
+        assertEquals(10_000L, listRetryDelayMs(1, 0.0))
+        assertEquals(12_000L, listRetryDelayMs(1, 1.0))
+        assertEquals(40_000L, listRetryDelayMs(3, 0.0))
+        assertEquals(60_000L, listRetryDelayMs(4, 0.0))
+        assertEquals(72_000L, listRetryDelayMs(9, 1.0))
+    }
 
     @Test
     fun list_empty_state_when_no_exams() {

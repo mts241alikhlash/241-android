@@ -125,9 +125,15 @@ class IstiqraApplication : Application() {
                 .build()
 
         val api = retrofit.create(StudentExamsApi::class.java)
+        val listClient = client.newBuilder().readTimeout(30, TimeUnit.SECONDS).build()
         catalogRepository =
             ExamCatalogRepository(
-                api = api,
+                api =
+                    retrofit
+                        .newBuilder()
+                        .client(listClient)
+                        .build()
+                        .create(StudentExamsApi::class.java),
                 deviceId = { deviceId() },
                 clock = serverClock,
             )

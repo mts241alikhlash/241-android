@@ -257,7 +257,7 @@ fun HomeScreen(
                 }
                 if (section == HomeSection.ExamWork || section == HomeSection.OtherWork) {
                     RefreshButton(
-                        onClick = listViewModel::reload,
+                        onClick = listViewModel::refresh,
                         modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
                     )
                 }
