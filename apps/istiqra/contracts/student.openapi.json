@@ -3815,7 +3815,7 @@
   "info": {
     "title": "Student Service API",
     "description": "Student Service",
-    "version": "0.3.0",
+    "version": "0.3.2",
     "contact": {}
   },
   "tags": [],
@@ -3875,6 +3875,14 @@
             "type": "object",
             "nullable": true
           },
+          "studentNisn": {
+            "type": "object",
+            "nullable": true
+          },
+          "studentGender": {
+            "type": "object",
+            "nullable": true
+          },
           "studentName": {
             "type": "object",
             "nullable": true,
@@ -3889,6 +3897,7 @@
           "status",
           "studentUserId",
           "studentNis",
+          "studentNisn",
           "studentName"
         ]
       },

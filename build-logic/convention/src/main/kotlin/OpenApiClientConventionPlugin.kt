@@ -156,7 +156,10 @@ class OpenApiClientConventionPlugin : Plugin<Project> {
                                             .replace("val roomName: kotlin.String?,", "val roomName: kotlin.String? = null,")
                                             .replace("val seatNumber: kotlin.Int?,", "val seatNumber: kotlin.Int? = null,")
                                             .replace("val participantNumber: kotlin.String?,", "val participantNumber: kotlin.String? = null,")
-                                            .replace("val makeup: kotlin.Boolean\n", "val makeup: kotlin.Boolean = false\n")
+                                            .replace("val makeup: kotlin.Boolean,", "val makeup: kotlin.Boolean = false,")
+                                            .replace("val deliveryMode: MyExamDto.DeliveryMode,", "val deliveryMode: MyExamDto.DeliveryMode = MyExamDto.DeliveryMode.ONLINE,")
+                                            .replace("val hasPackage: kotlin.Boolean,", "val hasPackage: kotlin.Boolean? = null,")
+                                            .replace("val offlineKind: MyExamDto.OfflineKind?\n", "val offlineKind: MyExamDto.OfflineKind? = null\n")
                                 }
                                 "StartedSessionDto.kt" -> {
                                     text =
@@ -177,6 +180,8 @@ class OpenApiClientConventionPlugin : Plugin<Project> {
                                             .replace("val tokenSlotSeconds: kotlin.Int", "val tokenSlotSeconds: kotlin.Int = 600")
                                             .replace("val lateToleranceMinutes: kotlin.Int", "val lateToleranceMinutes: kotlin.Int = 15")
                                             .replace("val minSubmitMinutes: kotlin.Int", "val minSubmitMinutes: kotlin.Int = 0")
+                                            .replace("val autoOpenLeadMinutes: kotlin.Int", "val autoOpenLeadMinutes: kotlin.Int = 0")
+                                            .replace("val autoCloseGraceMinutes: kotlin.Int", "val autoCloseGraceMinutes: kotlin.Int = 0")
                                             .replace("val shuffleQuestions: kotlin.Boolean", "val shuffleQuestions: kotlin.Boolean = true")
                                             .replace("val shuffleChoices: kotlin.Boolean", "val shuffleChoices: kotlin.Boolean = true")
                                             .replace("val allowWeb: kotlin.Boolean", "val allowWeb: kotlin.Boolean = true")

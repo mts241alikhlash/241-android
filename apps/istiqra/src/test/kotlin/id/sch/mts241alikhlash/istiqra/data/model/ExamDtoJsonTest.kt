@@ -42,6 +42,7 @@ class ExamDtoJsonTest {
                 sessionId = "x",
                 type = MyExamDto.Type.MIDTERM,
                 category = MyExamDto.Category.EXAM,
+                hasPackage = null,
             ),
             dto,
         )
@@ -54,6 +55,28 @@ class ExamDtoJsonTest {
                 """{"id":"e1","title":"UTS","subjectId":"s1","startsAt":"a","endsAt":"b","durationMinutes":90,"minSubmitMinutes":0,"status":"OPEN","sessionId":null,"type":"MIDTERM","category":"EXAM","lifecycle":"OPEN","makeup":false}""",
             )
         assertNull(dto.sessionId)
+    }
+
+    @Test
+    fun exam_summary_from_an_old_server_defaults_the_offline_fields() {
+        val dto =
+            json.decodeFromString<MyExamDto>(
+                """{"id":"e1","title":"UTS","subjectId":"s1","startsAt":"a","endsAt":"b","durationMinutes":90,"status":"OPEN","type":"MIDTERM","category":"EXAM","lifecycle":"OPEN"}""",
+            )
+        assertEquals(MyExamDto.DeliveryMode.ONLINE, dto.deliveryMode)
+        assertNull(dto.hasPackage)
+        assertNull(dto.offlineKind)
+    }
+
+    @Test
+    fun exam_summary_reads_the_offline_fields_and_ignores_unknown_keys() {
+        val dto =
+            json.decodeFromString<MyExamDto>(
+                """{"id":"e1","title":"UTS","subjectId":"s1","startsAt":"a","endsAt":"b","durationMinutes":90,"status":"UPCOMING","type":"MIDTERM","category":"EXAM","lifecycle":"UPCOMING","deliveryMode":"OFFLINE","hasPackage":false,"offlineKind":"PRACTICAL","somethingNew":1}""",
+            )
+        assertEquals(MyExamDto.DeliveryMode.OFFLINE, dto.deliveryMode)
+        assertEquals(false, dto.hasPackage)
+        assertEquals(MyExamDto.OfflineKind.PRACTICAL, dto.offlineKind)
     }
 
     @Test

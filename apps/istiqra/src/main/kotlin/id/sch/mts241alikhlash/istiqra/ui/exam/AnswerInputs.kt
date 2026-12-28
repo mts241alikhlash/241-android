@@ -231,13 +231,22 @@ private fun ChoiceRow(
                     .background(if (selected) WebTokens.Primary else WebTokens.Foreground.copy(alpha = 0.04f)),
             contentAlignment = androidx.compose.ui.Alignment.Center,
         ) {
-            Text(
-                text = letter,
-                fontFamily = DMSansFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp,
-                color = if (selected) WebTokens.PrimaryForeground else WebTokens.MutedForeground,
-            )
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = "Pilihan $letter dipilih",
+                    tint = WebTokens.PrimaryForeground,
+                    modifier = Modifier.size(16.dp),
+                )
+            } else {
+                Text(
+                    text = letter,
+                    fontFamily = DMSansFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
+                    color = WebTokens.MutedForeground,
+                )
+            }
         }
         Box(
             Modifier
@@ -269,18 +278,6 @@ private fun ChoiceRow(
                     color = WebTokens.Foreground,
                 )
             }
-        }
-
-        if (selected) {
-            Icon(
-                imageVector = Icons.Default.Check,
-                contentDescription = null,
-                tint = WebTokens.Primary,
-                modifier =
-                    Modifier
-                        .padding(end = 10.dp)
-                        .size(14.dp),
-            )
         }
     }
 }
