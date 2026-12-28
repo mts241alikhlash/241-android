@@ -59,11 +59,13 @@ import id.sch.mts241alikhlash.istiqra.ui.FocusShieldOverlay
 import id.sch.mts241alikhlash.istiqra.ui.KioskWarningOverlay
 import id.sch.mts241alikhlash.istiqra.ui.ReloginDialog
 import id.sch.mts241alikhlash.istiqra.ui.SupervisorExitDialog
+import id.sch.mts241alikhlash.istiqra.ui.components.NetworkStatus
 import id.sch.mts241alikhlash.istiqra.ui.components.batteryLevelNow
 import id.sch.mts241alikhlash.istiqra.ui.components.isBatteryUnrestrictedNow
 import id.sch.mts241alikhlash.istiqra.ui.components.isChargingNow
 import id.sch.mts241alikhlash.istiqra.ui.components.isLockTaskActiveNow
 import id.sch.mts241alikhlash.istiqra.ui.components.isOnlineNow
+import id.sch.mts241alikhlash.istiqra.ui.components.networkStatusNow
 import id.sch.mts241alikhlash.istiqra.ui.screens.ExamListViewModel
 import id.sch.mts241alikhlash.istiqra.ui.screens.ExamScreen
 import id.sch.mts241alikhlash.istiqra.ui.screens.ExamViewModel
@@ -82,6 +84,7 @@ class MainActivity : ComponentActivity() {
     private var audioGuardJob: kotlinx.coroutines.Job? = null
     private var tracker by mutableStateOf<SessionEventTracker?>(null)
     private var lastLocked: Boolean? = null
+    private var networkSettingsOpen = false
     private val guard = InternalIntentGuard.shared
     private val pinPolicy = KioskPinRetryPolicy()
 
@@ -562,6 +565,7 @@ class MainActivity : ComponentActivity() {
                                                 app.sessionRepository.retarget(sessionId, extended)
                                             },
                                             isOnline = { applicationContext.isOnlineNow() },
+                                            hasValidatedNetwork = { applicationContext.networkStatusNow() != NetworkStatus.OFFLINE },
                                             batteryLevel = { applicationContext.batteryLevelNow() },
                                             isCharging = { applicationContext.isChargingNow() },
                                             dndGranted = { dnd.isAccessGrantedOrNull() },
@@ -597,6 +601,7 @@ class MainActivity : ComponentActivity() {
                                 baseUrl = BuildConfig.BASE_URL,
                                 imageLoader = app.imageLoader,
                                 onSupervisorExit = { showSupervisorExit = true },
+                                onOpenNetworkSettings = { openNetworkSettings() },
                                 onSessionLost = { message ->
                                     lifecycleScope.launch {
                                         runCatching { app.sessionRepository.finishIfCurrent(sessionId) }
@@ -861,6 +866,7 @@ class MainActivity : ComponentActivity() {
             applyExamWindowFlags()
             clearExamClipboard(this)
             runCatching { startLockTask() }
+            networkSettingsOpen = false
             dnd.enableExamDnd()
             verifyPinState()
             mainHandler.removeCallbacks(pinRecheck)
@@ -929,9 +935,31 @@ class MainActivity : ComponentActivity() {
     private fun recordPinLoss(locked: Boolean) {
         val wasLocked = lastLocked
         lastLocked = locked
-        if (!locked && wasLocked == true && isExamActive) {
+        if (!locked && wasLocked == true && isExamActive && !networkSettingsOpen) {
             violations.record("pin_lost")
             warnAboutViolations()
+        }
+    }
+
+    private fun openNetworkSettings() {
+        if (!isExamActive) return
+        val wasPinned = isLockTaskActiveNow() == true
+        networkSettingsOpen = true
+        guard.markLaunchingInternalDialog()
+        if (wasPinned) runCatching { stopLockTask() }
+        val opened =
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    startActivity(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
+                } else {
+                    startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+                }
+            }.recoverCatching { startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
+                .isSuccess
+        if (!opened) {
+            guard.consumeOnResume()
+            networkSettingsOpen = false
+            if (wasPinned) runCatching { startLockTask() }
         }
     }
 

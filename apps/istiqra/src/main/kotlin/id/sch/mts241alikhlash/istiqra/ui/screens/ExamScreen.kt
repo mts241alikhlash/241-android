@@ -114,6 +114,7 @@ fun ExamScreen(
     onFinish: () -> Unit,
     onSupervisorExit: () -> Unit = {},
     onSessionLost: (String) -> Unit = {},
+    onOpenNetworkSettings: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsState()
 
@@ -121,6 +122,9 @@ fun ExamScreen(
         id.sch.mts241alikhlash.istiqra.ui.components
             .rememberIsOnline()
     LaunchedEffect(isOnline) { viewModel.onConnectivityChanged(isOnline) }
+    val networkStatus =
+        id.sch.mts241alikhlash.istiqra.ui.components
+            .rememberNetworkStatus()
 
     val context = androidx.compose.ui.platform.LocalContext.current
     val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
@@ -153,6 +157,8 @@ fun ExamScreen(
                 exam = exam,
                 baseUrl = baseUrl,
                 imageLoader = imageLoader,
+                networkStatus = networkStatus,
+                onOpenNetworkSettings = onOpenNetworkSettings,
             )
         }
     }
@@ -266,9 +272,12 @@ fun ExamContent(
     exam: MyExamDto? = null,
     baseUrl: String = "",
     imageLoader: coil3.ImageLoader? = null,
+    networkStatus: id.sch.mts241alikhlash.istiqra.ui.components.NetworkStatus = id.sch.mts241alikhlash.istiqra.ui.components.NetworkStatus.OTHER,
+    onOpenNetworkSettings: () -> Unit = {},
 ) {
     var showConfirmDialog by remember { mutableStateOf(false) }
     var showQuestionList by remember { mutableStateOf(false) }
+    var showNetworkStatus by remember { mutableStateOf(false) }
     val dialogScope = rememberCoroutineScope()
     var resumeNoticeDismissed by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.isResumed) {
@@ -292,6 +301,18 @@ fun ExamContent(
         if (state.submitError != null && !state.isTimeOver && !state.violationExit) {
             showConfirmDialog = true
         }
+    }
+
+    if (showNetworkStatus) {
+        NetworkStatusDialog(
+            status = networkStatus,
+            serverUnreachable = state.serverUnreachable,
+            onDismiss = { showNetworkStatus = false },
+            onOpenSettings = {
+                showNetworkStatus = false
+                onOpenNetworkSettings()
+            },
+        )
     }
 
     if (state.violationExit && !state.isSubmitted) {
@@ -481,6 +502,11 @@ fun ExamContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        NetworkStatusChip(
+                            status = networkStatus,
+                            serverUnreachable = state.serverUnreachable,
+                            onClick = { showNetworkStatus = true },
+                        )
                         val minutes = state.remainingSeconds / 60
                         val seconds = state.remainingSeconds % 60
                         Text(
